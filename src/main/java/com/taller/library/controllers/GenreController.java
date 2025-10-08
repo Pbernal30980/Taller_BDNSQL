@@ -13,9 +13,9 @@ import org.springframework.web.bind.annotation.*;
 
 import com.taller.library.application.BookService;
 import com.taller.library.application.GenreService;
-import com.taller.library.controllers.reponse.BookResponse;
-import com.taller.library.controllers.reponse.GenreResponse;
 import com.taller.library.controllers.request.UpdateGenreRequest;
+import com.taller.library.controllers.response.BookResponse;
+import com.taller.library.controllers.response.GenreResponse;
 import com.taller.library.domain.entity.Genre;
 import com.taller.library.domain.repository.GenreRepository;
 import com.taller.library.exception.GenreNotFoundException;

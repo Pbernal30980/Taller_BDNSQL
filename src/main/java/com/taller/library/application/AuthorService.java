@@ -6,8 +6,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.taller.library.controllers.reponse.AuthorResponse;
 import com.taller.library.controllers.request.AuthorUpdateRequest;
+import com.taller.library.controllers.response.AuthorResponse;
 import com.taller.library.domain.entity.Author;
 import com.taller.library.domain.repository.AuthorRepository;
 import com.taller.library.domain.repository.BookRepository;

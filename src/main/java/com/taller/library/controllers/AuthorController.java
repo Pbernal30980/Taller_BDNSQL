@@ -10,8 +10,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import com.taller.library.application.AuthorService;
-import com.taller.library.controllers.reponse.AuthorResponse;
 import com.taller.library.controllers.request.AuthorUpdateRequest;
+import com.taller.library.controllers.response.AuthorResponse;
 
 import jakarta.validation.Valid;
 import java.util.List;
