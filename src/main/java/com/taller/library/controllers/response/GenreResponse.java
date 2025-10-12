@@ -1,4 +1,4 @@
-package com.taller.library.controllers.reponse;
+package com.taller.library.controllers.response;
 
 import lombok.Builder;
 import lombok.Data;

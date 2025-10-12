@@ -2,16 +2,18 @@ package com.taller.library.application;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.taller.library.controllers.reponse.BookResponse;
 import com.taller.library.controllers.request.BookRequest;
+import com.taller.library.controllers.response.BookResponse;
 import com.taller.library.domain.entity.Author;
 import com.taller.library.domain.entity.Book;
 import com.taller.library.domain.entity.Genre;
@@ -37,11 +39,10 @@ public class BookService {
     private final AuthorRepository authorRepository;
     private final GenreRepository genreRepository;
     private final MongoTemplate mongoTemplate;
-    private final CacheManager cacheManager;
 
     @Transactional
+    @CacheEvict(value = { "books", "BooksBySearch" }, allEntries = true)
     public BookResponse createBook(BookRequest request) {
-        cacheManager.getCache("books").clear();
         // Verificar si ya existe un libro con el mismo ISBN
         if (bookRepository.existsByIsbn(request.getIsbn())) {
             throw new BookAlreadyExistsException("Ya existe un libro con el ISBN: " + request.getIsbn());
@@ -89,7 +90,7 @@ public class BookService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "booksById")
+    @Cacheable(value = "booksById", key = "#id")
     public BookResponse getBookById(String id) {
         return bookRepository.findById(id)
                 .map(this::mapToBookResponse)
@@ -97,15 +98,14 @@ public class BookService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "BooksBySearch")
+    @Cacheable(value = "BooksBySearch", key = "#query")
     public List<BookResponse> searchBooks(String query) {
         // Búsqueda por título, autor o género
         Query searchQuery = new Query();
         Criteria criteria = new Criteria().orOperator(
                 Criteria.where("title").regex(query, "i"),
                 Criteria.where("author").regex(query, "i"),
-                Criteria.where("genres").in(query)
-        );
+                Criteria.where("genres").in(query));
         searchQuery.addCriteria(criteria);
 
         return mongoTemplate.find(searchQuery, Book.class)
@@ -133,9 +133,15 @@ public class BookService {
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = "books", allEntries = true),
+            @CacheEvict(value = "booksById", key = "#id"),
+            @CacheEvict(value = "BooksBySearch", allEntries = true)
+    })
     public void deleteBook(String id) {
         Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new BookNotFoundException("No se puede eliminar. Libro no encontrado con ID: " + id));
+                .orElseThrow(
+                        () -> new BookNotFoundException("No se puede eliminar. Libro no encontrado con ID: " + id));
 
         // Eliminar el libro del autor
         authorRepository.findByName(book.getAuthor()).ifPresent(author -> {
@@ -144,21 +150,23 @@ public class BookService {
         });
 
         // Eliminar el libro de los géneros
-        book.getGenres().forEach(genreName -> 
-            genreRepository.findByName(genreName).ifPresent(genre -> {
-                genre.getBooks().removeIf(summary -> summary.getBookId().equals(id));
-                genreRepository.save(genre);
-            })
-        );
+        book.getGenres().forEach(genreName -> genreRepository.findByName(genreName).ifPresent(genre -> {
+            genre.getBooks().removeIf(summary -> summary.getBookId().equals(id));
+            genreRepository.save(genre);
+        }));
 
         bookRepository.delete(book);
         log.info("Libro eliminado con ID: {}", id);
     }
 
     @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = "books", allEntries = true),
+            @CacheEvict(value = "BooksBySearch", allEntries = true)
+    }, put = {
+            @CachePut(value = "booksById", key = "#id")
+    })
     public BookResponse updateBook(String id, BookRequest request) {
-        cacheManager.getCache("booksById").evict(id);
-        cacheManager.getCache("books").clear();
         return bookRepository.findById(id)
                 .map(book -> {
                     // Guardar el nombre del autor original
@@ -178,8 +186,8 @@ public class BookService {
                     book.setUpdatedAt(LocalDateTime.now());
 
                     // Verificar si el ISBN ha cambiado y si ya existe
-                    if (!book.getIsbn().equals(request.getIsbn()) && 
-                        bookRepository.existsByIsbn(request.getIsbn())) {
+                    if (!book.getIsbn().equals(request.getIsbn()) &&
+                            bookRepository.existsByIsbn(request.getIsbn())) {
                         throw new BookAlreadyExistsException("Ya existe un libro con el ISBN: " + request.getIsbn());
                     }
                     book.setIsbn(request.getIsbn());
@@ -196,7 +204,8 @@ public class BookService {
 
                     return mapToBookResponse(updatedBook);
                 })
-                .orElseThrow(() -> new BookNotFoundException("No se puede actualizar. Libro no encontrado con ID: " + id));
+                .orElseThrow(
+                        () -> new BookNotFoundException("No se puede actualizar. Libro no encontrado con ID: " + id));
     }
 
     private void updateAuthorWithNewBook(Book book) {
@@ -274,13 +283,11 @@ public class BookService {
         // Géneros eliminados: están en el original pero no en el nuevo
         originalGenreSet.stream()
                 .filter(genreName -> !newGenreSet.contains(genreName))
-                .forEach(genreName -> 
-                    genreRepository.findByName(genreName).ifPresent(genre -> {
-                        genre.getBooks().removeIf(summary -> summary.getBookId().equals(updatedBook.getId()));
-                        genreRepository.save(genre);
-                        log.info("Libro '{}' eliminado del género '{}'", updatedBook.getTitle(), genreName);
-                    })
-                );
+                .forEach(genreName -> genreRepository.findByName(genreName).ifPresent(genre -> {
+                    genre.getBooks().removeIf(summary -> summary.getBookId().equals(updatedBook.getId()));
+                    genreRepository.save(genre);
+                    log.info("Libro '{}' eliminado del género '{}'", updatedBook.getTitle(), genreName);
+                }));
 
         // Géneros añadidos: están en el nuevo pero no en el original
         newGenreSet.stream()
@@ -291,7 +298,7 @@ public class BookService {
     private void updateGenreWithBook(String genreName, Book book) {
         Genre genre = genreRepository.findByName(genreName)
                 .orElseGet(() -> Genre.builder().name(genreName).build());
-        
+
         BookSummary summary = createBookSummary(book);
         genre.getBooks().removeIf(s -> s.getBookId().equals(book.getId())); // Evitar duplicados
         genre.getBooks().add(summary);

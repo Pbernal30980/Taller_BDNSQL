@@ -12,8 +12,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import com.taller.library.application.BookService;
-import com.taller.library.controllers.reponse.BookResponse;
 import com.taller.library.controllers.request.BookRequest;
+import com.taller.library.controllers.response.BookResponse;
 
 import java.util.List;
 
