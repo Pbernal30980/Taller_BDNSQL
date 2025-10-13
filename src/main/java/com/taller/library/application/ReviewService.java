@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.taller.library.domain.entity.Review;
@@ -76,14 +75,5 @@ public class ReviewService {
 
         return Math.round(avg * 10.0) / 10.0;
     }
-
-    public void updateBookTitleInReviews(String bookId, String newBookTitle) {
-        reviewRepository.updateBookTitleInReviews(bookId, newBookTitle);
-    }
-
-    public void updateUserNameInReviews(String userId, String newUserName) {
-        reviewRepository.updateUserNameInReviews(userId, newUserName);
-    }
-
 
 }
