@@ -20,6 +20,7 @@ import com.taller.library.domain.entity.User;
 import com.taller.library.domain.model.BookSummary;
 import com.taller.library.domain.repository.BookRepository;
 import com.taller.library.domain.repository.ReviewRepository;
+import com.taller.library.domain.repository.LoanRepository;
 import com.taller.library.domain.repository.UserRepository;
 import com.taller.library.exception.BookNotFoundException;
 import com.taller.library.exception.FavoriteOperationException;
@@ -39,6 +40,7 @@ public class UserService {
     private final BookRepository bookRepository;
     private final MongoTemplate mongoTemplate;
     private final ReviewRepository reviewRepository;
+    private final LoanRepository loanRepository;
 
     @Transactional
     @CacheEvict(value = { "users", "usersBySearch", "activeUsers" }, allEntries = true)
@@ -194,6 +196,7 @@ public class UserService {
 
                     if (!originUserName.equals(user.getUsername())) {
                         reviewRepository.updateUserNameInReviews(user.getId(), user.getUsername());
+                        loanRepository.updateUserNameInLoans(user.getId(), user.getUsername());
                     }
 
                     // Guardar el usuario actualizado
