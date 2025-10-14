@@ -163,6 +163,43 @@ public class RedisConfig {
                                                                                                 .fromSerializer(new StringRedisSerializer()))
                                                                 .serializeValuesWith(
                                                                                 RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(createJsonSerializer())))
+                                // Configuraciones de caché para préstamos (loans)
+                                .withCacheConfiguration("loans",
+                                                RedisCacheConfiguration.defaultCacheConfig()
+                                                                .entryTtl(Duration.ofMinutes(10))
+                                                                .serializeKeysWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(new StringRedisSerializer()))
+                                                                .serializeValuesWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(createJsonSerializer())))
+                                .withCacheConfiguration("loansById",
+                                                RedisCacheConfiguration.defaultCacheConfig()
+                                                                .entryTtl(Duration.ofMinutes(20))
+                                                                .serializeKeysWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(new StringRedisSerializer()))
+                                                                .serializeValuesWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(createJsonSerializer())))
+                                .withCacheConfiguration("loansByUser",
+                                                RedisCacheConfiguration.defaultCacheConfig()
+                                                                .entryTtl(Duration.ofMinutes(10))
+                                                                .serializeKeysWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(new StringRedisSerializer()))
+                                                                .serializeValuesWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(createJsonSerializer())))
+                                .withCacheConfiguration("activeLoans",
+                                                RedisCacheConfiguration.defaultCacheConfig()
+                                                                .entryTtl(Duration.ofMinutes(5))
+                                                                .serializeKeysWith(
+                                                                                RedisSerializationContext.SerializationPair
+                                                                                                .fromSerializer(new StringRedisSerializer()))
+                                                                .serializeValuesWith(
+                                                                                RedisSerializationContext.SerializationPair
                                                                                                 .fromSerializer(createJsonSerializer())));
         }
 
