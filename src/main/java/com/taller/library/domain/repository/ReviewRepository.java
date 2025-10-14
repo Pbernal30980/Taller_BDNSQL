@@ -14,6 +14,8 @@ public interface ReviewRepository extends MongoRepository<Review, String> {
 
     Page<Review> findByBookId(String bookId, Pageable pageable);
 
+    List<Review> findByBookId(String bookId);
+
 
     Page<Review> findByUserId(String userId, Pageable pageable);
 

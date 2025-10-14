@@ -23,6 +23,7 @@ import com.taller.library.domain.entity.Review;
 import com.taller.library.domain.entity.User;
 import com.taller.library.domain.model.BookSummary;
 import com.taller.library.domain.repository.AuthorRepository;
+import com.taller.library.domain.repository.BookCustomRepository;
 import com.taller.library.domain.repository.BookRepository;
 import com.taller.library.domain.repository.GenreRepository;
 import com.taller.library.domain.repository.UserRepository;
@@ -47,6 +48,7 @@ public class BookService {
     private final GenreRepository genreRepository;
     private final UserRepository userRepository;
     private final MongoTemplate mongoTemplate;
+    private final BookCustomRepository bookCustomRepository;
 
     @Transactional
     @CacheEvict(value = { "books", "BooksBySearch" }, allEntries = true)
@@ -98,13 +100,28 @@ public class BookService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "booksById", key = "#root.args[0]")
+    @Cacheable(value = "booksById", key = "#id")
     public BookResponse getBookById(String id) {
-        Page<Review> allReviews = reviewRepository.findByBookId(id, PageRequest.of(0, Integer.MAX_VALUE));
+        List<Review> reviews = reviewRepository.findByBookId(id);
         
-        return bookRepository.findById(id)
-                .map(this::mapToBookResponse)
-                .orElseThrow(() -> new BookNotFoundException("Libro no encontrado con ID: " + id));
+        List<com.taller.library.domain.entity.Book.Review> bookReviews = reviews.stream().map(r -> 
+            com.taller.library.domain.entity.Book.Review.builder()
+                .userId(r.getUserId())
+                .userName(r.getUserName())
+                .rating(r.getRating())
+                .comment(r.getContent())
+                .reviewDate(r.getReviewDate())
+                .build()
+        ).toList();
+
+        var bookOpt = bookRepository.findById(id);
+        if (bookOpt.isPresent()) {
+            var book = bookOpt.get();
+            book.setReviews(bookReviews);
+            return mapToBookResponse(book);
+        }
+        throw new BookNotFoundException("Libro no encontrado con ID: " + id);
+       
     }
 
     @Transactional(readOnly = true)
@@ -280,10 +297,23 @@ public class BookService {
                 .language(book.getLanguage())
                 .coverImageUrl(book.getCoverImageUrl())
                 .averageRating(book.getAverageRating())
+                .reviews(reviewsToResponse(book.getReviews()))
                 .ratingsCount(book.getRatingsCount())
                 .createdAt(book.getCreatedAt())
                 .updatedAt(book.getUpdatedAt())
                 .build();
+    }
+
+    private List<BookResponse.ReviewResponse> reviewsToResponse(List<Book.Review> reviews) {
+        return reviews.stream()
+                .map(r -> BookResponse.ReviewResponse.builder()
+                        .userId(r.getUserId())
+                        .userName(r.getUserName())
+                        .rating(r.getRating())
+                        .comment(r.getComment())
+                        .reviewDate(r.getReviewDate())
+                        .build())
+                .toList();
     }
 
     private void updateGenresWithNewBook(Book book) {

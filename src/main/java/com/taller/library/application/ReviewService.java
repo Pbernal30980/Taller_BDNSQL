@@ -1,5 +1,6 @@
 package com.taller.library.application;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ public class ReviewService {
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
 
-   
+   @CacheEvict(value = "booksById", key = "#reviewRequest.bookId")
     public Review createReview(Review reviewRequest) {
      
         var book = bookRepository.findById(reviewRequest.getBookId()).orElse(null);
