@@ -19,6 +19,7 @@ import com.taller.library.domain.entity.Book;
 import com.taller.library.domain.entity.User;
 import com.taller.library.domain.model.BookSummary;
 import com.taller.library.domain.repository.BookRepository;
+import com.taller.library.domain.repository.ReviewRepository;
 import com.taller.library.domain.repository.UserRepository;
 import com.taller.library.exception.BookNotFoundException;
 import com.taller.library.exception.FavoriteOperationException;
@@ -37,6 +38,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final BookRepository bookRepository;
     private final MongoTemplate mongoTemplate;
+    private final ReviewRepository reviewRepository;
 
     @Transactional
     @CacheEvict(value = { "users", "usersBySearch", "activeUsers" }, allEntries = true)
@@ -143,6 +145,7 @@ public class UserService {
     public UserResponse updateUser(String id, UserUpdateRequest request) {
         return userRepository.findById(id)
                 .map(user -> {
+                    var originUserName = user.getUsername();
                     // Verificar unicidad del email si se está cambiando
                     if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
                         if (userRepository.existsByEmail(request.getEmail())) {
@@ -188,6 +191,10 @@ public class UserService {
                     }
 
                     user.setUpdatedAt(LocalDateTime.now());
+
+                    if (!originUserName.equals(user.getUsername())) {
+                        reviewRepository.updateUserNameInReviews(user.getId(), user.getUsername());
+                    }
 
                     // Guardar el usuario actualizado
                     User updatedUser = userRepository.save(user);
