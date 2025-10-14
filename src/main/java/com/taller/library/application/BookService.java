@@ -6,6 +6,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -17,6 +19,7 @@ import com.taller.library.controllers.response.BookResponse;
 import com.taller.library.domain.entity.Author;
 import com.taller.library.domain.entity.Book;
 import com.taller.library.domain.entity.Genre;
+import com.taller.library.domain.entity.Review;
 import com.taller.library.domain.entity.User;
 import com.taller.library.domain.model.BookSummary;
 import com.taller.library.domain.repository.AuthorRepository;
@@ -97,6 +100,8 @@ public class BookService {
     @Transactional(readOnly = true)
     @Cacheable(value = "booksById", key = "#root.args[0]")
     public BookResponse getBookById(String id) {
+        Page<Review> allReviews = reviewRepository.findByBookId(id, PageRequest.of(0, Integer.MAX_VALUE));
+        
         return bookRepository.findById(id)
                 .map(this::mapToBookResponse)
                 .orElseThrow(() -> new BookNotFoundException("Libro no encontrado con ID: " + id));
