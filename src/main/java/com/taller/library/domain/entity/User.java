@@ -114,10 +114,6 @@ public class User {
     // Enumeración para los roles de usuario
     public enum UserRole {
         @Schema(description = "Usuario regular")
-        USER,
-        @Schema(description = "Administrador del sistema")
-        ADMIN,
-        @Schema(description = "Bibliotecario")
-        LIBRARIAN
+        USER
     }
 }
