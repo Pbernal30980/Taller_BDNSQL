@@ -17,10 +17,12 @@ import com.taller.library.controllers.response.BookResponse;
 import com.taller.library.domain.entity.Author;
 import com.taller.library.domain.entity.Book;
 import com.taller.library.domain.entity.Genre;
+import com.taller.library.domain.entity.User;
 import com.taller.library.domain.model.BookSummary;
 import com.taller.library.domain.repository.AuthorRepository;
 import com.taller.library.domain.repository.BookRepository;
 import com.taller.library.domain.repository.GenreRepository;
+import com.taller.library.domain.repository.UserRepository;
 import com.taller.library.exception.BookAlreadyExistsException;
 import com.taller.library.exception.BookNotFoundException;
 
@@ -38,6 +40,7 @@ public class BookService {
     private final BookRepository bookRepository;
     private final AuthorRepository authorRepository;
     private final GenreRepository genreRepository;
+    private final UserRepository userRepository;
     private final MongoTemplate mongoTemplate;
 
     @Transactional
@@ -136,7 +139,9 @@ public class BookService {
     @Caching(evict = {
             @CacheEvict(value = "books", allEntries = true),
             @CacheEvict(value = "booksById", key = "#id"),
-            @CacheEvict(value = "BooksBySearch", allEntries = true)
+            @CacheEvict(value = "BooksBySearch", allEntries = true),
+            @CacheEvict(value = "userFavorites", allEntries = true), // Invalidar caché de favoritos
+            @CacheEvict(value = "users", allEntries = true) // Invalidar caché de usuarios
     })
     public void deleteBook(String id) {
         Book book = bookRepository.findById(id)
@@ -155,6 +160,9 @@ public class BookService {
             genreRepository.save(genre);
         }));
 
+        // *** CRÍTICO: Eliminar libro de favoritos de usuarios ***
+        removeBookFromAllUserFavorites(id);
+
         bookRepository.delete(book);
         log.info("Libro eliminado con ID: {}", id);
     }
@@ -162,7 +170,9 @@ public class BookService {
     @Transactional
     @Caching(evict = {
             @CacheEvict(value = "books", allEntries = true),
-            @CacheEvict(value = "BooksBySearch", allEntries = true)
+            @CacheEvict(value = "BooksBySearch", allEntries = true),
+            @CacheEvict(value = "userFavorites", allEntries = true), // Invalidar caché de favoritos
+            @CacheEvict(value = "users", allEntries = true) // Invalidar caché de usuarios
     }, put = {
             @CachePut(value = "booksById", key = "#id")
     })
@@ -201,6 +211,9 @@ public class BookService {
 
                     // Actualizar la colección de géneros si los géneros han cambiado
                     updateGenresOnBookUpdate(originalGenres, updatedBook);
+
+                    // *** CRÍTICO: Actualizar datos denormalizados en usuarios (favoritos) ***
+                    updateBookSummaryInUserFavorites(updatedBook);
 
                     return mapToBookResponse(updatedBook);
                 })
@@ -311,5 +324,58 @@ public class BookService {
                 .title(book.getTitle())
                 .coverImageUrl(book.getCoverImageUrl())
                 .build();
+    }
+
+    // ========== MÉTODOS PARA MANTENER CONSISTENCIA DE DATOS DENORMALIZADOS
+    // ==========
+
+    /**
+     * Actualiza los datos denormalizados (BookSummary) en favoritos de usuarios
+     * cuando se actualiza un libro. Mantiene la consistencia de título e imagen.
+     */
+    private void updateBookSummaryInUserFavorites(Book updatedBook) {
+        List<User> usersWithBookInFavorites = userRepository.findByFavoriteBooksContaining(updatedBook.getId());
+
+        if (!usersWithBookInFavorites.isEmpty()) {
+            log.info("Actualizando datos denormalizados del libro '{}' en {} usuarios",
+                    updatedBook.getTitle(), usersWithBookInFavorites.size());
+
+            usersWithBookInFavorites.forEach(user -> {
+                // Buscar y actualizar el BookSummary en la lista de favoritos
+                user.getFavoriteBooks().stream()
+                        .filter(bookSummary -> bookSummary.getBookId().equals(updatedBook.getId()))
+                        .findFirst()
+                        .ifPresent(bookSummary -> {
+                            bookSummary.setTitle(updatedBook.getTitle());
+                            bookSummary.setCoverImageUrl(updatedBook.getCoverImageUrl());
+                        });
+
+                user.setUpdatedAt(LocalDateTime.now());
+                userRepository.save(user);
+            });
+
+            log.info("Datos denormalizados actualizados exitosamente en {} usuarios", usersWithBookInFavorites.size());
+        }
+    }
+
+    /**
+     * Remueve un libro de favoritos de todos los usuarios cuando se elimina el
+     * libro.
+     * Mantiene la integridad referencial de los datos denormalizados.
+     */
+    private void removeBookFromAllUserFavorites(String bookId) {
+        List<User> usersWithBookInFavorites = userRepository.findByFavoriteBooksContaining(bookId);
+
+        if (!usersWithBookInFavorites.isEmpty()) {
+            log.info("Removiendo libro eliminado de favoritos de {} usuarios", usersWithBookInFavorites.size());
+
+            usersWithBookInFavorites.forEach(user -> {
+                user.getFavoriteBooks().removeIf(bookSummary -> bookSummary.getBookId().equals(bookId));
+                user.setUpdatedAt(LocalDateTime.now());
+                userRepository.save(user);
+            });
+
+            log.info("Libro removido de favoritos de {} usuarios exitosamente", usersWithBookInFavorites.size());
+        }
     }
 }
