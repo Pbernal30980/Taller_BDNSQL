@@ -23,6 +23,7 @@ import com.taller.library.domain.repository.AuthorRepository;
 import com.taller.library.domain.repository.BookRepository;
 import com.taller.library.domain.repository.GenreRepository;
 import com.taller.library.domain.repository.UserRepository;
+import com.taller.library.domain.repository.ReviewRepository;
 import com.taller.library.exception.BookAlreadyExistsException;
 import com.taller.library.exception.BookNotFoundException;
 
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 public class BookService {
 
     private final BookRepository bookRepository;
+    private final ReviewRepository reviewRepository;
     private final AuthorRepository authorRepository;
     private final GenreRepository genreRepository;
     private final UserRepository userRepository;
@@ -93,7 +95,7 @@ public class BookService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "booksById", key = "#id")
+    @Cacheable(value = "booksById", key = "#root.args[0]")
     public BookResponse getBookById(String id) {
         return bookRepository.findById(id)
                 .map(this::mapToBookResponse)
@@ -182,6 +184,7 @@ public class BookService {
                     // Guardar el nombre del autor original
                     String originalAuthorName = book.getAuthor();
                     Set<String> originalGenres = book.getGenres();
+                    var originalTitle = book.getTitle();
 
                     // Actualizar campos
                     book.setTitle(request.getTitle());
@@ -214,6 +217,10 @@ public class BookService {
 
                     // *** CRÍTICO: Actualizar datos denormalizados en usuarios (favoritos) ***
                     updateBookSummaryInUserFavorites(updatedBook);
+                    if (!originalTitle.equals(updatedBook.getTitle())) {
+                        reviewRepository.updateBookTitleInReviews(id, updatedBook.getTitle());
+                        log.info("Títulos de reseñas actualizados para el libro ID: {}", updatedBook.getId());
+                    }
 
                     return mapToBookResponse(updatedBook);
                 })
