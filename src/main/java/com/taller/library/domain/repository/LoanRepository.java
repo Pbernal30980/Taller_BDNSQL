@@ -3,6 +3,7 @@ package com.taller.library.domain.repository;
 import com.taller.library.domain.entity.Loan;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
+import org.springframework.data.mongodb.repository.Update;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -43,5 +44,9 @@ public interface LoanRepository extends MongoRepository<Loan, String> {
 
 	/** Buscar por id (se mantiene para claridad, MongoRepository ya lo provee). */
 	Optional<Loan> findById(String id);
+
+	@Query("{ 'userId': ?0 }")
+	@Update("{ '$set': { 'userName': ?1 } }")
+	void updateUserNameInLoans(String userId, String newUserName);
 }
 

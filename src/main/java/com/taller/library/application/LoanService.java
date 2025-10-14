@@ -8,6 +8,8 @@ import com.taller.library.domain.repository.LoanRepository;
 import com.taller.library.exception.BookNotFoundException;
 import com.taller.library.exception.LoanAlreadyExistsException;
 import com.taller.library.exception.LoanNotFoundException;
+import com.taller.library.controllers.response.UserResponse;
+import com.taller.library.application.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,22 +26,18 @@ public class LoanService {
 
 	private final LoanRepository loanRepository;
 	private final BookRepository bookRepository;
+	private final UserService userService;
 
 	private static final int DEFAULT_LOAN_DAYS = 14;
 
-	/**
-	 * Registra un nuevo préstamo.
-	 * @param bookId id del libro a prestar
-	 * @param userId id del usuario que toma el préstamo
-	 * @param userName nombre del usuario (denormalizado)
-	 * @param days cantidad de días para la devolución esperada (si 0 usa DEFAULT_LOAN_DAYS)
-	 * @return Loan creado
-	 */
 	@Transactional
 	public Loan createLoan(String bookId, String userId, String userName, int days) {
 		// Verificar que el libro existe
 		Book book = bookRepository.findById(bookId)
 				.orElseThrow(() -> new BookNotFoundException("Libro no encontrado con ID: " + bookId));
+
+		// Verificar usuario y obtener datos canónicos
+		UserResponse user = userService.getUserById(userId);
 
 		// Verificar que no haya un préstamo activo para ese libro
 		List<Loan> existing = loanRepository.findByBookId(bookId);
@@ -57,7 +55,7 @@ public class LoanService {
 				.actualReturnDate(null)
 				.book(createBookSummary(book))
 				.userId(userId)
-				.userName(userName)
+				.userName(user.getFullName() != null ? user.getFullName() : user.getUsername())
 				.createdAt(LocalDateTime.now())
 				.updatedAt(LocalDateTime.now())
 				.build();
@@ -67,18 +65,12 @@ public class LoanService {
 		return saved;
 	}
 
-	/**
-	 * Registra la devolución de un préstamo existente.
-	 * @param loanId id del préstamo a devolver
-	 * @return Loan actualizado
-	 */
 	@Transactional
 	public Loan returnLoan(String loanId) {
 		Loan loan = loanRepository.findById(loanId)
 				.orElseThrow(() -> new LoanNotFoundException("Préstamo no encontrado con ID: " + loanId));
 
 		if (loan.getActualReturnDate() != null) {
-			// Ya fue devuelto, simplemente retornar
 			return loan;
 		}
 
