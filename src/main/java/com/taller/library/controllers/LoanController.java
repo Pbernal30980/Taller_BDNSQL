@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 public class LoanController {
 
 	private final LoanService loanService;
-	private final LoanRepository loanRepository;
+	private final LoanRepository loanRepository; // keep for low-level ops if needed elsewhere
 
 	@PostMapping
 	@Operation(summary = "Registrar un nuevo préstamo")
@@ -64,9 +64,8 @@ public class LoanController {
 			@PathVariable String userId,
 			@RequestParam(name = "status", required = false) String status) {
 
-		List<Loan> loans = loanRepository.findByUserId(userId);
-
-		List<Loan> filtered = filterByStatus(loans, status);
+	List<Loan> loans = loanService.getLoansByUser(userId);
+	List<Loan> filtered = filterByStatus(loans, status);
 
 		if (filtered.isEmpty()) {
 			return ResponseEntity.notFound().build();
@@ -81,7 +80,7 @@ public class LoanController {
 		if (status == null) {
 			loans = loanRepository.findAll();
 		} else if (status.equalsIgnoreCase("active")) {
-			loans = loanRepository.findActiveLoans();
+			loans = loanService.getActiveLoans();
 		} else if (status.equalsIgnoreCase("returned") || status.equalsIgnoreCase("devuelto")) {
 			loans = loanRepository.findAll().stream().filter(l -> l.getActualReturnDate() != null).collect(Collectors.toList());
 		} else {

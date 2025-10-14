@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,6 +33,7 @@ public class LoanService {
 	private static final int DEFAULT_LOAN_DAYS = 14;
 
 	@Transactional
+	@CacheEvict(value = {"loans", "loansByUser", "activeLoans", "loansById"}, allEntries = true)
 	public Loan createLoan(String bookId, String userId, String userName, int days) {
 		// Verificar que el libro existe
 		Book book = bookRepository.findById(bookId)
@@ -66,6 +69,7 @@ public class LoanService {
 	}
 
 	@Transactional
+	@CacheEvict(value = {"loans", "loansByUser", "activeLoans", "loansById"}, allEntries = true)
 	public Loan returnLoan(String loanId) {
 		Loan loan = loanRepository.findById(loanId)
 				.orElseThrow(() -> new LoanNotFoundException("Préstamo no encontrado con ID: " + loanId));
@@ -88,6 +92,21 @@ public class LoanService {
 				.title(book.getTitle())
 				.coverImageUrl(book.getCoverImageUrl())
 				.build();
+	}
+
+	@Cacheable(value = "loansById", key = "#id")
+	public Loan getLoanById(String id) {
+		return loanRepository.findById(id).orElse(null);
+	}
+
+	@Cacheable(value = "loansByUser", key = "#userId")
+	public List<Loan> getLoansByUser(String userId) {
+		return loanRepository.findByUserId(userId);
+	}
+
+	@Cacheable(value = "activeLoans")
+	public List<Loan> getActiveLoans() {
+		return loanRepository.findActiveLoans();
 	}
 }
 
